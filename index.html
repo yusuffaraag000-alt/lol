@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>الحب جاني</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: radial-gradient(circle, #1a0005 0%, #000000 100%); /* خلفية متدرجة لعمق أكبر */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="heartCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('heartCanvas');
+const ctx = canvas.getContext('2d');
+
+// إعدادات الشاشة الكاملة
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let particles = [];
+let time = 0;
+
+// -- إعدادات قابلة للتعديل --
+const particleCount = 450; // عدد النقاط (أقل للحفاظ على الأداء مع الخطوط)
+const connectionDistance = 70; // المسافة التي يتم رسم خط بين نقطتين عندها
+const baseRadius = 16; // حجم القلب الأساسي
+
+
+class Particle {
+    constructor() {
+        this.angle = Math.random() * Math.PI * 2; // مكان النقطة على محيط القلب
+        // تبدأ النقاط مبعثرة بعيداً
+        this.x = canvas.width/2 + (Math.random() - 0.5) * canvas.width * 2;
+        this.y = canvas.height/2 + (Math.random() - 0.5) * canvas.height * 2;
+        this.size = Math.random() * 1.5 + 0.5;
+        this.speed = Math.random() * 0.03 + 0.01; // سرعة التجمع
+        this.colorHue = 340; // البداية باللون الوردي
+    }
+
+    update() {
+        // 1. حساب نبض القلب (Pulsing)
+        let pulseFactor = 1 + Math.sin(time * 2.5) * 0.1; 
+        let currentRadius = baseRadius * pulseFactor * (canvas.width < 500 ? 0.7 : 1); // ملائمة الحجم للشاشات الصغيرة
+
+        // 2. معادلة القلب الاحترافية لتحديد الهدف
+        let t = this.angle;
+        let targetX = canvas.width / 2 + currentRadius * 16 * Math.pow(Math.sin(t), 3);
+        let targetY = canvas.height / 2 - currentRadius * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+
+        // 3. تحريك النقطة نحو الهدف بسلاسة (Easing)
+        this.x += (targetX - this.x) * this.speed;
+        this.y += (targetY - this.y) * this.speed;
+
+        // 4. تحديث اللون ببطء
+        this.colorHue = 340 + Math.sin(time * 0.5) * 20; // يتغير بين الوردي والأحمر الداكن
+
+        // 5. دوران بطيء جداً للنقاط حول القلب لإعطاء حيوية
+        this.angle += 0.002;
+    }
+
+    draw() {
+        ctx.fillStyle = `hsla(${this.colorHue}, 100%, 60%, 0.8)`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// إنشاء الجزيئات
+function init() {
+    particles = [];
+    for (let i = 0; i < particleCount; i++) {
+        particles.push(new Particle());
+    }
+}
+
+// رسم الخطوط بين النقاط القريبة (الشبكة)
+function drawConnections() {
+    for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+            let dx = particles[i].x - particles[j].x;
+            let dy = particles[i].y - particles[j].y;
+            let distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < connectionDistance) {
+                // الشفافية تعتمد على المسافة (كلما أقرب كانت أوضح)
+                let opacity = 1 - (distance / connectionDistance);
+                ctx.strokeStyle = `hsla(${particles[i].colorHue}, 100%, 70%, ${opacity * 0.2})`;
+                ctx.lineWidth = 0.5;
+                ctx.beginPath();
+                ctx.moveTo(particles[i].x, particles[i].y);
+                ctx.lineTo(particles[j].x, particles[j].y);
+                ctx.stroke();
+            }
+        }
+    }
+}
+
+// رسم النص المجسم والنابض
+function drawText() {
+    let t = time * 2.5; // نفس تردد نبض القلب
+    let textScale = 1 + Math.sin(t) * 0.04;
+    let hue = 340 + Math.sin(time * 0.5) * 20;
+
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(textScale, textScale);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    
+    // 1. تظليل ثلاثي الأبعاد (الطبقة السفلية)
+    ctx.font = "italic bold 50px 'Verdana', sans-serif";
+    ctx.fillStyle = `hsla(${hue}, 100%, 20%, 0.5)`;
+    ctx.fillText("بحبك ابت", 3, 5); // إزاحة بسيطة
+
+    // 2. توهج النص
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = `hsla(${hue}, 100%, 60%, 0.9)`;
+    
+    // 3. النص الأساسي (الطبقة العلوية)
+    ctx.fillStyle = "white";
+    ctx.fillText("بحبك ابت", 0, 0);
+
+    ctx.restore();
+}
+
+// حلقة الأنيميشن
+function animate() {
+    // ترك أثر خلفي خفيف جداً للحصول على نعومة حركة
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    particles.forEach(p => p.update());
+    
+    // الترتيب مهم: نرسم الشبكة أولاً ثم النقاط فوقها
+    drawConnections();
+    particles.forEach(p => p.draw());
+    
+    drawText();
+
+    time += 0.01;
+    requestAnimationFrame(animate);
+}
+
+// التشغيل
+init();
+animate();
+
+</script>
+
+</body>
+</html>
